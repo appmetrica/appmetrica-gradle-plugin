@@ -7,7 +7,6 @@ import sys
 import tempfile
 import zipfile
 import shutil
-from pathlib import Path
 
 plugin_path = "."
 
@@ -289,10 +288,6 @@ def testDebug(temp_sample_path, version_args, wrapper_version, agp_version, chec
 
 
 def test():
-    for file in (Path.home() / ".gradle/init.d").rglob("*.init.gradle.kts"):
-        file.unlink()
-        print(f"Deleted: {file}")
-
     publish_plugin_to_maven_local(plugin_path)
 
     wrapper_version = args.gradle_wrapper_version
