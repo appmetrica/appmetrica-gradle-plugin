@@ -1,7 +1,7 @@
 # doc https://docs.gradle.org/current/userguide/platforms.html#sub:conventional-dependencies-toml
 
 [versions]
-selfGradlePlugins = "2.0.0-beta+131"
+selfGradlePlugins = "2.0.0-beta+136"
 rtm = "2.1.0"
 
 # Core
@@ -29,7 +29,7 @@ appMetricaKotlinLibrary = { id = "io.appmetrica.gradle.kotlin-library", version.
 
 [libraries]
 appMetricaKotlinLibrary = { module = "io.appmetrica.gradle:kotlin-library", version.ref = "selfGradlePlugins" }
-appMetricaMavenCentralPublish = { module = "io.appmetrica.gradle:maven-central-publish", version.ref = "selfGradlePlugins" }
+appMetricaMavenBundlePublish = { module = "io.appmetrica.gradle:maven-bundle-publish", version.ref = "selfGradlePlugins" }
 rtm = { module = "com.yandex.browser:rtm", version.ref = "rtm" }
 
 # Kotlin

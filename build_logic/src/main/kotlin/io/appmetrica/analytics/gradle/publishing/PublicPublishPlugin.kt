@@ -1,7 +1,7 @@
 package io.appmetrica.analytics.gradle.publishing
 
-import io.appmetrica.gradle.publishing.MavenCentralPublishExtension
-import io.appmetrica.gradle.publishing.MavenCentralPublishPlugin
+import io.appmetrica.gradle.publishing.MavenBundlePublishExtension
+import io.appmetrica.gradle.publishing.MavenBundlePublishPlugin
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.publish.PublishingExtension
@@ -14,11 +14,11 @@ import org.gradle.kotlin.dsl.withType
 class PublicPublishPlugin : Plugin<Project> {
 
     override fun apply(project: Project) {
-        project.apply<MavenCentralPublishPlugin>()
+        project.apply<MavenBundlePublishPlugin>()
 
         project.afterEvaluate {
             project.plugins.withType<MavenPublishPlugin> {
-                project.configure<MavenCentralPublishExtension> {
+                project.configure<MavenBundlePublishExtension> {
                     publishToMavenLocalTask.set(project.tasks.named("publishPluginsToMavenLocal"))
                     artifactIds.set(
                         project.extensions.findByType(PublishingExtension::class.java)!!

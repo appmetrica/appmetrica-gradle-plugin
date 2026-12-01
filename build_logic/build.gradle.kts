@@ -15,5 +15,5 @@ gradlePlugin {
 
 dependencies {
     implementation(appMetricaGradlePluginLibs.appMetricaKotlinLibrary)
-    implementation(appMetricaGradlePluginLibs.appMetricaMavenCentralPublish)
+    implementation(appMetricaGradlePluginLibs.appMetricaMavenBundlePublish)
 }
