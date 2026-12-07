@@ -18,6 +18,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
@@ -51,9 +52,13 @@ abstract class ResourcesGeneratorTask : DefaultTask() {
     @get:OutputFile
     abstract val buildInfoFile: RegularFileProperty
 
+    @get:Input
+    @get:Optional
+    abstract val buildIdOverride: Property<String>
+
     @TaskAction
     fun taskAction() {
-        val buildId = UUID.randomUUID().toString()
+        val buildId = buildIdOverride.orNull ?: UUID.randomUUID().toString()
         Log.info(
             "Generating resources for versionName = `$versionName` and versionCode = `$versionCode` " +
                 "with build id : $buildId"

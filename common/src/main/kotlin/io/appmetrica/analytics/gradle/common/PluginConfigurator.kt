@@ -193,6 +193,7 @@ class PluginConfigurator {
         }
 
         return project.tasks.register(taskName, ResourcesGeneratorTask::class.java) { task ->
+            task.buildIdOverride.set(project.providers.environmentVariable("APPMETRICA_BUILD_ID"))
             task.versionName.set(variant.versionName)
             task.versionCode.set(variant.versionCode)
             task.mappingType.set(variant.mappingType)

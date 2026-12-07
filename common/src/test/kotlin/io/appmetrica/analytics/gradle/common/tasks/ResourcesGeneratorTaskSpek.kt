@@ -145,7 +145,24 @@ object ResourcesGeneratorTaskSpek : Spek({
 
             val buildInfo = Gson().fromJson(infoFile.readText(), BuildInfo::class.java)
             val resourceXml = File(resDir, "values/appmetrica_resources.xml").readText()
-            assertThat(resourceXml).contains(buildInfo.buildId)
+            assertThat(resourceXml).contains("<string name=\"$LEGACY_BUILD_ID_KEY\">${buildInfo.buildId}</string>")
+            assertThat(resourceXml).contains("<string name=\"$BUILD_ID_KEY\">${buildInfo.buildId}</string>")
+
+            task.taskAction()
+
+            val nextBuildInfo = Gson().fromJson(infoFile.readText(), BuildInfo::class.java)
+            assertThat(nextBuildInfo.buildId).isNotEqualTo(buildInfo.buildId)
+
+            val override = "6DC20B78-2BA9-4DE6-96B4-77824DD31F14"
+            task.buildIdOverride.set(override)
+
+            task.taskAction()
+
+            val overriddenBuildInfo = Gson().fromJson(infoFile.readText(), BuildInfo::class.java)
+            assertThat(overriddenBuildInfo.buildId).isEqualTo(override)
+            val overriddenResourceXml = File(resDir, "values/appmetrica_resources.xml").readText()
+            assertThat(overriddenResourceXml).contains("<string name=\"$LEGACY_BUILD_ID_KEY\">$override</string>")
+            assertThat(overriddenResourceXml).contains("<string name=\"$BUILD_ID_KEY\">$override</string>")
         }
     }
 })
