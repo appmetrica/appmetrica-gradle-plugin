@@ -1,4 +1,5 @@
 import io.appmetrica.analytics.gradle.agp8.appmetrica
+import io.appmetrica.analytics.gradle.common.tasks.UploadTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -75,8 +76,28 @@ kotlin {
 appmetrica {
     enable.set(true)
     offline.set(true)
+    variants {
+        create("firstTwoSecondTwoRelease") {
+            postApiKey.set("otherApiKey")
+        }
+    }
     ndk {
         enable.set(true)
+    }
+}
+
+tasks.withType<UploadTask>().configureEach {
+    when (name) {
+        "uploadFirstOneSecondOneReleaseAppMetricaMapping" -> doFirst {
+            check((this as UploadTask).postApiKey.get() == "agp9-release-key") {
+                "Expected the build type POST API key for release mapping upload"
+            }
+        }
+        "uploadFirstTwoSecondTwoDebugAppMetricaNdkSymbols" -> doFirst {
+            check((this as UploadTask).postApiKey.get().isEmpty()) {
+                "Expected the default POST API key for debug NDK symbols upload"
+            }
+        }
     }
 }
 

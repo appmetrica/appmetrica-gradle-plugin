@@ -30,7 +30,8 @@ SAMPLE_CHECKS = {
         "check_build_log": True,
         "check_mapping_files_to_upload": True,
         "check_symbol_files_to_upload": True,
-        "check_value_source": True,
+        "forbidden_log_values": ("agp9-release-key", "otherApiKey"),
+        "release_first_log_messages": ("Conflicting values for postApiKey",),
     },
 }
 
@@ -49,12 +50,6 @@ DEBUG_CASES = {
         "expected_log_messages": [],
     },
 }
-VALUE_SOURCE = {
-    "sample-agp9": {
-        "parameter_name": "postApiKey",
-        "expected_value": "agp9-release-key",
-    },
-}
 
 
 def format_args(args={}):
@@ -64,7 +59,16 @@ def format_args(args={}):
     return result
 
 
-def gradle_wrapper(cwd, args={}):
+def run_and_print_gradle_output(command, cwd, forbidden_log_values):
+    result = subprocess.run(command, shell=True, cwd=cwd, capture_output=True, text=True)
+    if any(value in result.stdout or value in result.stderr for value in forbidden_log_values):
+        raise Exception("Gradle output contains a test POST API key")
+    print(result.stdout, flush=True)
+    print(result.stderr, file=sys.stderr, flush=True)
+    return result
+
+
+def gradle_wrapper(cwd, args={}, forbidden_log_values=()):
     print("[test.py] Running wrapper", flush=True)
     gradle_wrapper_properties = f"{cwd}/gradle/wrapper/gradle-wrapper.properties"
     wrapper_version = args["wrapper.version"]
@@ -75,11 +79,8 @@ def gradle_wrapper(cwd, args={}):
         f.write(f"distributionUrl={distribution_base_url}/gradle-{wrapper_version}.zip\n")
         f.write("zipStoreBase=GRADLE_USER_HOME\n")
         f.write("zipStorePath=wrapper/dists\n")
-    return_code = subprocess.call(
-        " ".join([gradle_wrapper_bin(), "wrapper -i -s"] + format_args(args)),
-        shell=True,
-        cwd=cwd
-    )
+    command = " ".join([gradle_wrapper_bin(), "wrapper -i -s"] + format_args(args))
+    return_code = run_and_print_gradle_output(command, cwd, forbidden_log_values).returncode
 
     if return_code != 0:
         raise Exception("Cannot update wrapper")
@@ -101,17 +102,15 @@ def show_gradle_version(cwd):
         raise Exception("Cannot show gradle wrapper version")
 
 
-def assemble_and_upload_mappings(cwd, build_type, args={}, expect_success=True):
+def assemble_and_upload_mappings(
+    cwd, build_type, args={}, expect_success=True, forbidden_log_values=(), expected_first_log_messages=()
+):
     print(f"[test.py] Running assemble{build_type} for the first time", flush=True)
-    result = subprocess.run(
+    result = run_and_print_gradle_output(
         " ".join([gradle_wrapper_bin(), f"clean assemble{build_type} -i -s"] + format_args(args)),
-        shell=True,
-        cwd=cwd,
-        capture_output=True,
-        text=True,
+        cwd,
+        forbidden_log_values,
     )
-    print(result.stdout, flush=True)
-    print(result.stderr, file=sys.stderr, flush=True)
     output = result.stdout + result.stderr
 
     if expect_success:
@@ -121,17 +120,15 @@ def assemble_and_upload_mappings(cwd, build_type, args={}, expect_success=True):
         if result.returncode == 0:
             raise Exception(f"Expected failure to assemble {build_type} apk and upload mappings")
 
+    check_build_log(output, expected_first_log_messages)
+
     # Run again to verify configuration cache reuse works correctly
     print(f"[test.py] Running assemble{build_type} a second time", flush=True)
-    result = subprocess.run(
+    result = run_and_print_gradle_output(
         " ".join([gradle_wrapper_bin(), f"assemble{build_type} -i -s"] + format_args(args)),
-        shell=True,
-        cwd=cwd,
-        capture_output=True,
-        text=True,
+        cwd,
+        forbidden_log_values,
     )
-    print(result.stdout, flush=True)
-    print(result.stderr, file=sys.stderr, flush=True)
     output += result.stdout + result.stderr
 
     if expect_success:
@@ -223,17 +220,6 @@ def check_mapping_files_to_upload(zip_file_name, mapping_file_name):
         raise Exception("Mapping files should be the same")
 
 
-def check_value_source(output, parameter_name, expected_value):
-    print(f"[test.py] Asserting value source for {parameter_name}: expected `{expected_value}`", flush=True)
-    expected_line = f"Using unique value `{expected_value}` for {parameter_name}"
-    if expected_line not in output:
-        raise Exception(
-            f"Expected log line not found: {expected_line!r}. "
-            "This indicates the Kotlin DSL `appmetrica { }` block inside `buildTypes { ... }` "
-            "did not resolve to the per-buildType extension."
-        )
-
-
 def check_build_log(output, expected_messages):
     for message in expected_messages:
         print(f"[test.py] Checking log for message: {message}", flush=True)
@@ -241,13 +227,15 @@ def check_build_log(output, expected_messages):
             raise Exception(f"Expected log message not found: {message}")
 
 
-def testRelease(temp_sample_path, version_args, wrapper_version, agp_version, sample_name, checks):
+def testRelease(temp_sample_path, version_args, wrapper_version, agp_version, checks):
     build_type = RELEASE_BUILD_TYPE
     try:
-        output = assemble_and_upload_mappings(
+        assemble_and_upload_mappings(
             cwd=temp_sample_path,
             build_type=build_type.capitalize(),
             args=version_args,
+            forbidden_log_values=checks.get("forbidden_log_values", ()),
+            expected_first_log_messages=checks.get("release_first_log_messages", ()),
         )
         if checks.get("check_mapping_files_to_upload"):
             check_mapping_files_to_upload(
@@ -257,13 +245,6 @@ def testRelease(temp_sample_path, version_args, wrapper_version, agp_version, sa
         if checks.get("check_symbol_files_to_upload"):
             check_symbol_files_to_upload(
                 zip_file_name=f"{temp_sample_path}/app/build/appmetrica/{build_type}/result/symbols.zip",
-            )
-        if checks.get("check_value_source"):
-            value_source = VALUE_SOURCE[sample_name]
-            check_value_source(
-                output=output,
-                parameter_name=value_source["parameter_name"],
-                expected_value=value_source["expected_value"],
             )
     except Exception as error:
         errors.append(f"wrapper_version={wrapper_version}, agp_version={agp_version}, build_type={build_type}: {str(error)}")
@@ -277,6 +258,7 @@ def testDebug(temp_sample_path, version_args, wrapper_version, agp_version, chec
                 build_type=build_type.capitalize(),
                 args=version_args,
                 expect_success=config["expect_success"],
+                forbidden_log_values=checks.get("forbidden_log_values", ()),
             )
             if checks.get("check_build_log"):
                 check_build_log(output, config["expected_log_messages"])
@@ -310,7 +292,7 @@ def test():
 
         gradle_updated = False
         try:
-            gradle_wrapper(temp_sample_path, version_args)
+            gradle_wrapper(temp_sample_path, version_args, checks.get("forbidden_log_values", ()))
             show_gradle_version(temp_sample_path)
             gradle_updated = True
         except Exception as error:
@@ -318,7 +300,7 @@ def test():
         if not gradle_updated:
             continue
 
-        testRelease(temp_sample_path, version_args, wrapper_version, agp_version, sample_name, checks)
+        testRelease(temp_sample_path, version_args, wrapper_version, agp_version, checks)
         testDebug(temp_sample_path, version_args, wrapper_version, agp_version, checks)
 
     if len(errors) != 0:

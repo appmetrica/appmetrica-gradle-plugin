@@ -162,18 +162,16 @@ class ConfigResolver<EXTENSION>(
             val distinctValues = allValues.values.distinct()
             when {
                 distinctValues.isEmpty() -> {
-                    Log.info("Using default value `${default.orNull}` for $parameterName")
+                    Log.info("Using default value for $parameterName")
                     default.orNull
                 }
                 distinctValues.size == 1 -> {
-                    Log.info("Using unique value `${distinctValues.first()}` for $parameterName")
+                    Log.info("Using unique value for $parameterName")
                     distinctValues.first()
                 }
                 else -> {
                     Log.error(
-                        "Conflicting values for $parameterName: " +
-                            allValues.entries.joinToString { "${it.key}=`${it.value}`" } +
-                            ". Using default value `${default.orNull}`"
+                        "Conflicting values for $parameterName in ${allValues.keys.joinToString()}. Using default value"
                     )
                     default.orNull
                 }
